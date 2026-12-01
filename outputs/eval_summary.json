@@ -1,0 +1,25 @@
+{
+  "split_name": "test",
+  "num_utterances": 556,
+  "num_correct": 515,
+  "accuracy_pct": 92.625899280575538,
+  "macro_precision": 0.92731938192878682,
+  "macro_recall": 0.9262464154115696,
+  "macro_f1": 0.92535240381754436,
+  "weighted_f1": 0.92673731503474255,
+  "min_f1": 0.838095238095238,
+  "no_collapsed_classes": true,
+  "num_nan": 0,
+  "num_inf": 0,
+  "mean_confidence_margin": 143.17997202741242,
+  "charter_checks": {
+    "accuracy_target_pct": 85,
+    "min_f1_target": 0.75,
+    "accuracy_pass": true,
+    "min_f1_pass": true,
+    "no_collapsed_pass": true,
+    "numerical_pass": true,
+    "all_eval_pass": true
+  },
+  "evaluated_at": "2026-11-29 17:10:10"
+}

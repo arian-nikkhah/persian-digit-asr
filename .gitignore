@@ -1,0 +1,43 @@
+# MATLAB autosaves, temporary files, and crash dumps
+*.asv
+*.m~
+*.mat~
+*.tmp
+*.log
+crash_dump*
+matlab_crash_dump*
+.MATLAB*
+
+# Raw audio dataset (preserve .gitkeep only)
+raw/*
+!raw/.gitkeep
+
+# Generated manifests, splits, and feature caches (preserve .gitkeep)
+data/processed/*
+!data/processed/.gitkeep
+
+# Saved trained model checkpoints (preserve .gitkeep)
+models_saved/**/*.mat
+
+# Generated evaluation figures and result bundles (track PNG plots, ignore .fig/.pdf/.mat)
+outputs/figures/*.fig
+outputs/figures/*.pdf
+outputs/*.mat
+
+# Office temporary lock files
+~$*.docx
+
+# Local video renders and Manim scripts
+vedio/
+
+# OS and IDE artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Optional Python helper artifacts
+__pycache__/
+*.pyc
+.venv/

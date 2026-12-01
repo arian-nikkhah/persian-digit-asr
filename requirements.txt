@@ -1,0 +1,20 @@
+# ==============================================================================
+# ASR.AI - Isolated Persian Digit Recognition (0-9) via GMM-HMM
+# ==============================================================================
+# Primary Runtime Environment (Required)
+#   - MATLAB R2024a (tested on Windows x64)
+#   - Audio Toolbox
+#   - Signal Processing Toolbox
+#   - Statistics and Machine Learning Toolbox
+#
+# Note: MATLAB dependencies are managed via MathWorks Add-On Explorer / MATLAB
+# installer rather than pip. The packages below are OPTIONAL Python utilities
+# for auxiliary inspection or offline documentation/charting only.
+# ==============================================================================
+
+# Optional Python packages (Python >= 3.10)
+numpy>=1.26.0
+scipy>=1.11.0
+pandas>=2.1.0
+matplotlib>=3.8.0
+soundfile>=0.12.1
