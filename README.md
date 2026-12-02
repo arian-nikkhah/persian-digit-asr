@@ -3,6 +3,8 @@
 A modular, reproducible **MATLAB R2024a** Automatic Speech Recognition (ASR) system for **isolated Persian spoken digits (`0`–`9`)** using **39-dimensional MFCC features** and **left-to-right diagonal-covariance GMM-HMMs**.
 
 > **Status:** Complete & Verified in MATLAB R2024a — Held-out unseen-speaker test accuracy **`92.63%`** (`515/556`), Macro F1 **`0.9254`**, Minimum per-digit F1 **`0.8381`**, **0% speaker overlap**, and **0 `NaN`/`Inf`**.
+>
+> **Live Interactive Web Simulator (FA / EN):** [Launch Online Simulator on GitHub Pages](https://arian-nikkhah.github.io/persian-digit-asr/) — Upload or record a Persian digit (`0`–`9`), scrub through all 5 real DSP + GMM-HMM stages at 60 FPS, and inspect live filters, spectral subtraction, VAD, 39-dim MFCCs, and Bakis HMM state decoding directly in your browser.
 
 ---
 
@@ -32,6 +34,7 @@ ASR.AI/
 │   ├── 03_decision_log.md        # Architectural & DSP/ML design decisions (D001–D010)
 │   ├── 04_experiment_report.md   # Verified experimental results, ablations & error analysis
 │   └── persian_guide/            # Persian educational handbook (00..07, assets, Word & PDF guides)
+├── Interactive Simulation/       # Zero-dependency 60 FPS HTML5 Canvas web simulator (FA / EN)
 ├── models_saved/                 # Saved GMM-HMM checkpoints (.mat files gitignored)
 ├── outputs/
 │   └── figures/                  # Confusion matrices, training & feature diagnostics (.png tracked)

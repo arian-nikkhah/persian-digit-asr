@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>شبیه‌ساز تعاملی تشخیص ارقام گفتاری فارسی | GMM-HMM</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B101B'/%3E%3Cpath d='M5 16h3M10 11v10M15 6v20M20 10v12M25 13v6' stroke='%2338BDF8' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <!-- Global Drag & Drop Overlay -->
+  <div class="global-drop-overlay" id="global-drop-overlay" aria-hidden="true">
+    <div class="global-drop-box">
+      <h2 data-i18n="dropTitle">فایل صوتی را اینجا رها کنید</h2>
+      <p data-i18n="dropSub">پشتیبانی از فرمت‌های WAV و MP3 — پردازش لحظه‌ای روی مرورگر</p>
+    </div>
+  </div>
+
+  <!-- Persistent Top Studio Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4M21 12h0" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title" data-i18n="brandTitle">شبیه‌ساز تشخیص گفتار فارسی</h1>
+          <p class="brand-sub" data-i18n="brandSub">مسیر گام‌به‌گام تبدیل صوت به عدد با مدل GMM-HMM</p>
+        </div>
+      </div>
+
+      <div class="audio-controls" role="toolbar" aria-label="کنترل‌های صوتی">
+        <!-- Built-in Sample Selector -->
+        <div class="select-wrap">
+          <label for="sample-select" class="sr-only" data-i18n="sampleSelectLabel">انتخاب نمونه صوتی</label>
+          <select id="sample-select" class="sample-select" aria-label="انتخاب نمونه صوتی آماده">
+            <option value="" data-i18n="loadingSamples">در حال بارگذاری نمونه‌ها...</option>
+          </select>
+          <span class="select-caret" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </span>
+        </div>
+
+        <!-- Upload Audio -->
+        <input id="audio-file-input" type="file" accept=".wav,.mp3,audio/*" class="sr-only" />
+        <button type="button" id="btn-upload" class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span data-i18n="btnUpload">بارگذاری صوت</span>
+        </button>
+
+        <!-- Record Microphone -->
+        <button type="button" id="btn-record" class="btn btn-record" aria-pressed="false">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span id="btn-record-label">ضبط میکروفون</span>
+        </button>
+
+        <!-- Play / Pause -->
+        <button type="button" id="btn-play" class="btn btn-play" disabled>
+          <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+          <svg id="icon-pause" class="hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <span id="btn-play-label">پخش</span>
+        </button>
+      </div>
+
+      <!-- Language Toggle + Live Predicted Digit Badge -->
+      <div class="topbar-end">
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Language switcher" dir="ltr">
+          <button type="button" class="lang-btn is-active" data-lang="fa" aria-pressed="true">FA</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+
+        <button type="button" id="result-badge" class="result-badge" title="مشاهده جزئیات امتیازدهی در مرحله ۵">
+          <span class="result-badge-digit" id="badge-digit">—</span>
+          <span class="result-badge-meta">
+            <span class="result-badge-label" data-i18n="badgeLabel">تشخیص مدل</span>
+            <span class="result-badge-word" id="badge-word">در حال آماده‌سازی...</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 5-Step Horizontal Stepper -->
+  <nav class="stepper-shell" aria-label="مراحل پردازش گفتار">
+    <ol class="stepper" role="tablist">
+      <li>
+        <button type="button" class="step-btn is-active" data-step="1" role="tab" aria-selected="true" aria-controls="stage-1">
+          <span class="step-num" data-step-num="1">۱</span>
+          <span class="step-title" data-i18n="step1">ورودی صوت</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="step-btn" data-step="2" role="tab" aria-selected="false" aria-controls="stage-2">
+          <span class="step-num" data-step-num="2">۲</span>
+          <span class="step-title" data-i18n="step2">فیلتر و حذف نویز</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="step-btn" data-step="3" role="tab" aria-selected="false" aria-controls="stage-3">
+          <span class="step-num" data-step-num="3">۳</span>
+          <span class="step-title" data-i18n="step3">تشخیص گفتار (VAD)</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="step-btn" data-step="4" role="tab" aria-selected="false" aria-controls="stage-4">
+          <span class="step-num" data-step-num="4">۴</span>
+          <span class="step-title" data-i18n="step4">بانک فیلتر مل و MFCC</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="step-btn" data-step="5" role="tab" aria-selected="false" aria-controls="stage-5">
+          <span class="step-num" data-step-num="5">۵</span>
+          <span class="step-title" data-i18n="step5">مدل GMM-HMM و تشخیص</span>
+        </button>
+      </li>
+    </ol>
+  </nav>
+
+  <!-- Main Focused Workspace (ONE Stage Visible at a Time) -->
+  <main class="workspace">
+    <!-- Optional Live Status / Error Toast -->
+    <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite">
+      <span id="status-banner-text"></span>
+      <button type="button" id="status-banner-close" class="btn-ghost" aria-label="Close">✕</button>
+    </div>
+
+    <!-- ==================== STAGE 1: AUDIO INPUT ==================== -->
+    <section id="stage-1" class="stage-view is-active" role="tabpanel" aria-labelledby="stage1-title">
+      <div class="stage-head">
+        <div class="stage-heading-group">
+          <span class="stage-kicker" data-i18n="s1Kicker">گام ۱ از ۵ — دریافت و یکسان‌سازی سیگنال</span>
+          <h2 id="stage1-title" class="stage-title" data-i18n="s1Title">ورودی صوت و استانداردسازی دامنه</h2>
+          <p class="stage-desc" data-i18n="s1Desc">
+            سیگنال گفتار ابتدا به تک‌کاناله با نرخ نمونه‌برداری ۱۶ کیلوهرتز تبدیل می‌شود، آفست DC حذف می‌گردد و دامنه به بازه یکسان نرمال‌سازی می‌شود.
+          </p>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-pill accent-cyan">
+            <span class="k" data-i18n="s1FsLabel">نرخ نمونه‌برداری</span>
+            <span class="v" id="s1-fs">16,000 Hz</span>
+          </div>
+          <div class="metric-pill">
+            <span class="k" data-i18n="s1DurLabel">مدت صوت</span>
+            <span class="v" id="s1-duration">—</span>
+          </div>
+          <div class="metric-pill">
+            <span class="k" data-i18n="s1SamplesLabel">تعداد نمونه‌ها</span>
+            <span class="v" id="s1-samples">—</span>
+          </div>
+          <div class="metric-pill accent-emerald">
+            <span class="k" data-i18n="s1SourceLabel">منبع فعال</span>
+            <span class="v" id="s1-source">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-card">
+        <div class="card-head">
+          <h3 class="card-title"><span class="card-dot"></span><span data-i18n="s1CardTitle">شکل‌موج استانداردشده در حوزه زمان</span></h3>
+          <p class="card-caption" data-i18n="s1CardCaption">روی نمودار حرکت کنید تا زمان و دامنه دقیق را ببینید، یا برای جابه‌جایی خط پخش کلیک کنید.</p>
+        </div>
+
+        <div class="canvas-wrap canvas-h-stage1">
+          <canvas id="canvas-stage1-waveform" aria-label="Waveform"></canvas>
+        </div>
+
+        <div class="formula-strip">
+          <span class="formula-note" data-i18n-html="s1FormulaNote">حذف آفست مستقیم (DC) و نرمال‌سازی قله دامنه به بازه <span class="ltr">[-1, +1]</span>:</span>
+          <span class="math-expr">
+            <var>x</var><sub>norm</sub>[<var>n</var>]
+            <span class="m-op">=</span>
+            <span class="math-frac">
+              <span class="num"><var>x</var>[<var>n</var>] − <var>μ</var><sub>x</sub></span>
+              <span class="den">max<sub>k</sub> |<var>x</var>[<var>k</var>] − <var>μ</var><sub>x</sub>| + <var>ε</var></span>
+            </span>
+          </span>
+        </div>
+
+        <div class="dropzone-bar" id="stage1-dropzone">
+          <span class="dropzone-text" data-i18n-html="s1DropText">می‌توانید یک فایل <strong>WAV</strong> یا <strong>MP3</strong> را به اینجا بکشید، از بالا نمونه آماده انتخاب کنید، یا با میکروفون یک رقم فارسی بگویید.</span>
+          <button type="button" class="btn btn-primary" id="btn-stage1-upload" data-i18n="s1ChooseFile">انتخاب فایل صوتی</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STAGE 2: FILTERS & DENOISING ==================== -->
+    <section id="stage-2" class="stage-view" role="tabpanel" aria-labelledby="stage2-title">
+      <div class="stage-head">
+        <div class="stage-heading-group">
+          <span class="stage-kicker" data-i18n="s2Kicker">گام ۲ از ۵ — تقویت فرکانس‌های بالا و کاهش نویز محیطی</span>
+          <h2 id="stage2-title" class="stage-title" data-i18n="s2Title">فیلتر پیش‌تاکید و حذف نویز طیفی</h2>
+          <p class="stage-desc" data-i18n="s2Desc">
+            فیلتر پیش‌تاکید انرژی حروف بی‌واک و فرکانس‌های بالا را تقویت می‌کند؛ سپس تفریق طیفی (STFT) طیف نویز پس‌زمینه را تخمین زده و از سیگنال کم می‌کند.
+          </p>
+        </div>
+        <div class="metrics-row">
+          <button type="button" id="btn-reset-stage2" class="btn btn-ghost" data-i18n="resetDefaults">بازگردانی مقادیر پیش‌فرض</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Card A: Pre-Emphasis -->
+        <div class="studio-card">
+          <div class="card-head">
+            <h3 class="card-title"><span class="card-dot amber"></span><span data-i18n="s2PreTitle">پاسخ فرکانسی فیلتر پیش‌تاکید</span></h3>
+            <p class="card-caption" data-i18n="s2PreCap">تقویت شیب فرکانس‌های بالا بین ۰ تا ۸ کیلوهرتز</p>
+          </div>
+
+          <div class="canvas-wrap canvas-h-stage2">
+            <canvas id="canvas-stage2-preemph" aria-label="Pre-Emphasis Filter Response"></canvas>
+          </div>
+
+          <div class="formula-strip">
+            <span class="formula-note" data-i18n="s2PreFormulaNote">معادله تفاضلی و بهره دامنه:</span>
+            <span class="math-expr">
+              <var>y</var>[<var>n</var>] <span class="m-op">=</span> <var>x</var>[<var>n</var>] <span class="m-op">−</span> <var class="m-am">α</var><var>x</var>[<var>n</var>−1]
+              <span class="m-op">&nbsp;|&nbsp;</span>
+              |<var>H</var>(<var>e</var><sup>jω</sup>)| <span class="m-op">=</span> √(1 + <var class="m-am">α</var><sup>2</sup> − 2<var class="m-am">α</var> cos <var>ω</var>)
+            </span>
+          </div>
+
+          <div class="controls-panel">
+            <div class="slider-group">
+              <div class="slider-top">
+                <label class="slider-label" for="slider-alpha" data-i18n-html="s2AlphaLabel">ضریب پیش‌تاکید (<span class="ltr">α</span>)</label>
+                <span class="slider-val" id="val-alpha">0.97</span>
+              </div>
+              <input id="slider-alpha" type="range" min="0" max="0.99" step="0.01" value="0.97" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Card B: Spectral Subtraction -->
+        <div class="studio-card">
+          <div class="card-head">
+            <h3 class="card-title"><span class="card-dot"></span><span data-i18n="s2SpecTitle">طیف قبل و بعد از تفریق نویز</span></h3>
+            <p class="card-caption" data-i18n="s2SpecCap">مقایسه طیف خام، کف نویز تخمینی و طیف تمیزشده</p>
+          </div>
+
+          <div class="canvas-wrap canvas-h-stage2">
+            <canvas id="canvas-stage2-spectral" aria-label="Spectral Subtraction"></canvas>
+          </div>
+
+          <div class="formula-strip">
+            <span class="formula-note" data-i18n="s2SpecFormulaNote">تفریق توان طیفی با کف محافظ:</span>
+            <span class="math-expr">
+              |<var>Y</var>(<var>k</var>)|<sup>2</sup>
+              <span class="m-op">=</span>
+              <span class="m-fn">max</span>(|<var>X</var>(<var>k</var>)|<sup>2</sup> − <var class="m-am">β</var><var>N̂</var>(<var>k</var>), <var class="m-em">γ</var>|<var>X</var>(<var>k</var>)|<sup>2</sup>)
+            </span>
+          </div>
+
+          <div class="controls-panel">
+            <div class="slider-group">
+              <div class="slider-top">
+                <label class="slider-label" for="slider-oversub" data-i18n-html="s2OversubLabel">ضریب حذف نویز (<span class="ltr">β</span>)</label>
+                <span class="slider-val" id="val-oversub">1.50</span>
+              </div>
+              <input id="slider-oversub" type="range" min="0" max="3.0" step="0.1" value="1.5" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-top">
+                <label class="slider-label" for="slider-floor" data-i18n-html="s2FloorLabel">کف طیفی (<span class="ltr">γ</span>)</label>
+                <span class="slider-val" id="val-floor">0.05</span>
+              </div>
+              <input id="slider-floor" type="range" min="0.01" max="0.25" step="0.01" value="0.05" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STAGE 3: VOICE ACTIVITY DETECTION (VAD) ==================== -->
+    <section id="stage-3" class="stage-view" role="tabpanel" aria-labelledby="stage3-title">
+      <div class="stage-head">
+        <div class="stage-heading-group">
+          <span class="stage-kicker" data-i18n="s3Kicker">گام ۳ از ۵ — جداسازی خودکار بخش گفتار از سکوت</span>
+          <h2 id="stage3-title" class="stage-title" data-i18n="s3Title">تشخیص فعالیت گفتار (VAD) و انتخاب جزیره غالب</h2>
+          <p class="stage-desc" data-i18n="s3Desc">
+            با ترکیب انرژی کوتاه‌مدت، آستانه تطبیقی نسبت به نویز پس‌زمینه و نرخ عبور از صفر (ZCR) برای حفظ هم‌خوان‌های بی‌واک (مثل «س»، «ش»، «ف»)، دقیقاً بازه گفتار بریده می‌شود.
+          </p>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-pill">
+            <span class="k" data-i18n="s3OrigLabel">مدت اولیه</span>
+            <span class="v" id="s3-orig-dur">—</span>
+          </div>
+          <div class="metric-pill accent-emerald">
+            <span class="k" data-i18n="s3TrimLabel">بازه گفتار بریده‌شده</span>
+            <span class="v" id="s3-trim-dur">—</span>
+          </div>
+          <div class="metric-pill accent-cyan">
+            <span class="k" data-i18n="s3RatioLabel">سهم گفتار</span>
+            <span class="v" id="s3-ratio">—</span>
+          </div>
+          <button type="button" id="btn-reset-stage3" class="btn btn-ghost" data-i18n="resetShort">پیش‌فرض</button>
+        </div>
+      </div>
+
+      <div class="studio-card">
+        <div class="card-head">
+          <h3 class="card-title"><span class="card-dot emerald"></span><span data-i18n="s3CardTitle">پوش انرژی (dB)، آستانه تطبیقی و کادر گفتار</span></h3>
+          <p class="card-caption" data-i18n="s3CardCap">با تغییر اسلایدرهای زیر، جابه‌جایی زنده بازه گفتار و اثر آن بر تشخیص نهایی را ببینید.</p>
+        </div>
+
+        <div class="canvas-wrap canvas-h-stage3">
+          <canvas id="canvas-stage3-vad" aria-label="Voice Activity Detection"></canvas>
+        </div>
+
+        <div class="formula-strip">
+          <span class="formula-note" data-i18n="s3FormulaNote">انرژی فریم و آستانه تطبیقی نسبت به نویز:</span>
+          <span class="math-expr">
+            <var>E</var>[<var>m</var>] <span class="m-op">=</span> 10 log<sub>10</sub>(∑ <var>x</var><sup>2</sup>[<var>n</var>] + <var>ε</var>)
+            <span class="m-op">&nbsp;|&nbsp;</span>
+            <var class="m-am">T</var><sub>E</sub> <span class="m-op">=</span> <span class="m-fn">min</span>(<span class="m-fn">max</span>(<var>T</var><sub>base</sub>, <var>E</var><sub>noise</sub> + 10 dB), <var class="m-am">T</var><sub>max</sub>)
+          </span>
+        </div>
+
+        <div class="controls-panel">
+          <div class="slider-group">
+            <div class="slider-top">
+              <label class="slider-label" for="slider-vad-db" data-i18n-html="s3VadDbLabel">سقف آستانه تطبیقی (<span class="ltr">T<sub>max</sub></span>)</label>
+              <span class="slider-val" id="val-vad-db">-10 dB</span>
+            </div>
+            <input id="slider-vad-db" type="range" min="-36" max="-2" step="1" value="-10" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-top">
+              <label class="slider-label" for="slider-hangover" data-i18n="s3HangoverLabel">حاشیه امن ابتدا و انتها (Hangover)</label>
+              <span class="slider-val" id="val-hangover">6 فریم</span>
+            </div>
+            <input id="slider-hangover" type="range" min="0" max="20" step="1" value="6" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STAGE 4: MEL FILTERBANK & MFCC ==================== -->
+    <section id="stage-4" class="stage-view" role="tabpanel" aria-labelledby="stage4-title">
+      <div class="stage-head">
+        <div class="stage-heading-group">
+          <span class="stage-kicker" data-i18n="s4Kicker">گام ۴ از ۵ — تبدیل سیگنال به بردار ویژگی ۳۹ بُعدی</span>
+          <h2 id="stage4-title" class="stage-title" data-i18n="s4Title">پنجره‌بندی ۲۵ میلی‌ثانیه، بانک فیلتر مل و نقشه MFCC</h2>
+          <p class="stage-desc" data-i18n="s4Desc">
+            گفتار به فریم‌های هم‌پوشان ۲۵ میلی‌ثانیه با گام ۱۰ میلی‌ثانیه تقسیم می‌شود؛ ۲۶ فیلتر مثلثی مل (۱۲۰ تا ۷۲۰۰ هرتز) طیف را مطابق شنوایی انسان فشرده کرده و ۳۹ ویژگی نرمال‌شده استخراج می‌کنند.
+          </p>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-pill accent-cyan">
+            <span class="k" data-i18n="s4FrameLabel">فریم فعال</span>
+            <span class="v" id="s4-frame-badge">0 / 0</span>
+          </div>
+          <div class="metric-pill accent-amber">
+            <span class="k" data-i18n="s4TimeLabel">زمان پنجره</span>
+            <span class="v" id="s4-time-badge">0 ms</span>
+          </div>
+          <div class="metric-pill accent-violet">
+            <span class="k" data-i18n="s4DimsLabel">ابعاد ویژگی</span>
+            <span class="v" id="s4-dims-badge">39 × T</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Frame Scrubber Strip -->
+      <div class="studio-card">
+        <div class="card-head">
+          <h3 class="card-title"><span class="card-dot amber"></span><span data-i18n="s4WinTitle">پنجره لغزان همینگ (۲۵ میلی‌ثانیه) روی گفتار</span></h3>
+          <p class="card-caption" data-i18n="s4WinCap">ماوس را روی شکل‌موج یا اسلایدر بکشید تا طیف و بانک فیلتر ملِ همان لحظه به‌روزرسانی شود.</p>
+        </div>
+
+        <div class="canvas-wrap canvas-h-stage4-win">
+          <canvas id="canvas-stage4-window" aria-label="Sliding Hamming Window"></canvas>
+        </div>
+
+        <div class="scrubber-bar">
+          <span class="slider-label" data-i18n="s4ScrubLabel">انتخاب لحظه (فریم):</span>
+          <div class="scrubber-slider-wrap">
+            <input id="slider-frame" type="range" min="0" max="0" step="1" value="0" aria-label="Frame selector" />
+            <span class="slider-val" id="val-frame">t = 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Mel Filterbank -->
+        <div class="studio-card">
+          <div class="card-head">
+            <h3 class="card-title"><span class="card-dot violet"></span><span data-i18n="s4MelTitle">بانک فیلتر مل (۲۶ کانال) و طیف فریم</span></h3>
+            <p class="card-caption" data-i18n="s4MelCap">انرژی هر فیلتر مثلثی با تغییر فریم به‌صورت زنده روشن می‌شود.</p>
+          </div>
+
+          <div class="canvas-wrap canvas-h-stage4-mel">
+            <canvas id="canvas-stage4-mel" aria-label="Mel Filterbank"></canvas>
+          </div>
+
+          <div class="formula-strip">
+            <span class="formula-note" data-i18n="s4MelFormulaNote">نگاشت فرکانس به مقیاس شنوایی مل:</span>
+            <span class="math-expr">
+              <span class="m-fn">mel</span>(<var>f</var>) <span class="m-op">=</span> 2595 · log<sub>10</sub>(1 + <span class="math-frac"><span class="num"><var>f</var></span><span class="den">700</span></span>)
+            </span>
+          </div>
+        </div>
+
+        <!-- MFCC Heatmap -->
+        <div class="studio-card">
+          <div class="card-head">
+            <h3 class="card-title"><span class="card-dot"></span><span data-i18n="s4MfccTitle">نقشه ویژگی‌های CMVN (MFCC + Δ + ΔΔ)</span></h3>
+            <p class="card-caption" data-i18n="s4MfccCap">۱۳ ضریب ایستا، ۱۳ مشتق اول (سرعت) و ۱۳ مشتق دوم (شتاب).</p>
+          </div>
+
+          <div class="canvas-wrap canvas-h-stage4-mfcc">
+            <canvas id="canvas-stage4-mfcc" aria-label="MFCC Heatmap"></canvas>
+          </div>
+
+          <div class="formula-strip">
+            <span class="formula-note" data-i18n="s4MfccFormulaNote">تبدیل کسینوسی گسسته و نرمال‌سازی CMVN:</span>
+            <span class="math-expr">
+              <var>c</var>[<var>n</var>] <span class="m-op">=</span> ∑ log(<var>S</var>[<var>m</var>]) cos(<span class="math-frac"><span class="num">π<var>n</var>(<var>m</var>−0.5)</span><span class="den">26</span></span>)
+              <span class="m-op">&nbsp;|&nbsp;</span>
+              <var>ĉ</var> <span class="m-op">=</span> <span class="math-frac"><span class="num"><var>c</var> − <var>μ</var></span><span class="den"><var>σ</var></span></span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STAGE 5: GMM-HMM & DIGIT RECOGNITION ==================== -->
+    <section id="stage-5" class="stage-view" role="tabpanel" aria-labelledby="stage5-title">
+      <div class="stage-head">
+        <div class="stage-heading-group">
+          <span class="stage-kicker" data-i18n="s5Kicker">گام ۵ از ۵ — تطبیق زمانی با ۱۰ مدل مارکوف پنهان</span>
+          <h2 id="stage5-title" class="stage-title" data-i18n="s5Title">مدل ۷ حالته Bakis GMM-HMM و رقابت امتیاز ارقام</h2>
+          <p class="stage-desc" data-i18n="s5Desc">
+            دنباله ویژگی‌ها هم‌زمان به ۱۰ مدل مجزا (ارقام ۰ تا ۹) داده می‌شود. هر مدل دارای ۷ حالت چپ‌به‌راست و مخلوط ۸ گاوسی (K=8) در هر حالت است؛ مدلی که بیشترین لگاریتم درست‌نمایی را کسب کند برنده است.
+          </p>
+        </div>
+        <div class="metrics-row">
+          <button type="button" id="btn-replay-hmm" class="btn btn-primary" data-i18n="s5ReplayBtn">پخش دوباره انیمیشن رقابت</button>
+        </div>
+      </div>
+
+      <!-- Prediction Hero Banner -->
+      <div class="decision-hero">
+        <div class="decision-hero-main">
+          <div class="decision-digit-orb" id="s5-pred-digit">—</div>
+          <div>
+            <h3 class="decision-title" id="s5-pred-title">عدد تشخیص‌داده‌شده: —</h3>
+            <p class="decision-sub" id="s5-pred-sub" data-i18n="s5PredSub">روی هر حالت از گراف زیر کلیک کنید تا توزیع مخلوط ۸ گاوسی آن را ببینید، یا روی هر عدد کلیک کنید تا مدل همان عدد نمایش داده شود.</p>
+          </div>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-pill accent-emerald">
+            <span class="k" data-i18n="s5BestScoreLabel">بهترین امتیاز</span>
+            <span class="v" id="s5-best-ll">—</span>
+          </div>
+          <div class="metric-pill accent-cyan">
+            <span class="k" data-i18n="s5MarginLabel">حاشیه اطمینان</span>
+            <span class="v" id="s5-margin">—</span>
+          </div>
+          <div class="metric-pill accent-violet">
+            <span class="k" data-i18n="s5InspectLabel">مدل در حال نمایش</span>
+            <span class="v" id="s5-inspect-model">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-stage5">
+        <!-- Left/Main: 7-State Bakis HMM + K=8 GMM Inspector -->
+        <div class="studio-card">
+          <div class="card-head">
+            <h3 class="card-title"><span class="card-dot violet"></span><span data-i18n-html="s5HmmTitle">گراف ۷ حالته Bakis HMM و توزیع مخلوط گاوسی (<span class="ltr">K=8</span>)</span></h3>
+            <div class="state-chips" id="stage5-state-chips" dir="ltr" aria-label="HMM States">
+              <button type="button" class="state-chip" data-state="0">S1</button>
+              <button type="button" class="state-chip" data-state="1">S2</button>
+              <button type="button" class="state-chip" data-state="2">S3</button>
+              <button type="button" class="state-chip" data-state="3">S4</button>
+              <button type="button" class="state-chip" data-state="4">S5</button>
+              <button type="button" class="state-chip" data-state="5">S6</button>
+              <button type="button" class="state-chip" data-state="6">S7</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap canvas-h-stage5-hmm">
+            <canvas id="canvas-stage5-hmm" aria-label="7-State Bakis HMM and GMM"></canvas>
+          </div>
+
+          <div class="formula-strip">
+            <span class="formula-note" data-i18n="s5HmmFormulaNote">احتمال انتشار مخلوط گاوسی در هر حالت:</span>
+            <span class="math-expr">
+              <var>b</var><sub>j</sub>(<var>o</var><sub>t</sub>) <span class="m-op">=</span>
+              ∑<sub>k=1..8</sub> <var class="m-am">w</var><sub>j,k</sub> · <span class="m-fn">𝒩</span>(<var>o</var><sub>t</sub>; <var>μ</var><sub>j,k</sub>, <var>Σ</var><sub>j,k</sub>)
+            </span>
+          </div>
+        </div>
+
+        <!-- Right/Side: 10-Digit Score Race -->
+        <div class="studio-card">
+          <div class="card-head">
+            <h3 class="card-title"><span class="card-dot emerald"></span><span data-i18n="s5ScoresTitle">رقابت امتیاز ۱۰ رقم (۰ تا ۹)</span></h3>
+            <p class="card-caption" data-i18n="s5ScoresCap">تجمع فریم‌به‌فریم لگاریتم درست‌نمایی</p>
+          </div>
+
+          <div class="canvas-wrap canvas-h-stage5-scores">
+            <canvas id="canvas-stage5-scores" aria-label="10-Digit Log-Likelihood Race"></canvas>
+          </div>
+
+          <div class="formula-strip">
+            <span class="formula-note" data-i18n="s5ScoresFormulaNote">قانون تصمیم‌گیری بیشینه درست‌نمایی:</span>
+            <span class="math-expr">
+              <var class="m-em">d</var><sup>*</sup> <span class="m-op">=</span>
+              <span class="m-fn">argmax</span><sub>d ∈ {0..9}</sub> log <var>P</var>(<var>O</var> | <var>λ</var><sub>d</sub>)
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Stepper Footer -->
+  <footer class="stage-footer">
+    <div class="stage-footer-inner">
+      <button type="button" id="btn-prev-step" class="btn nav-btn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+        <span data-i18n="btnPrev">مرحله قبل</span>
+      </button>
+
+      <span class="footer-progress" id="footer-progress">مرحله ۱ از ۵ — ورودی صوت</span>
+
+      <button type="button" id="btn-next-step" class="btn btn-primary nav-btn">
+        <span data-i18n="btnNext">مرحله بعد</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
