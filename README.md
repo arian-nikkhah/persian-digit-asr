@@ -33,7 +33,7 @@ ASR.AI/
 │   ├── 02_data_dictionary.md     # Raw schema, processed tables & MATLAB tensor/struct contracts
 │   ├── 03_decision_log.md        # Architectural & DSP/ML design decisions (D001–D010)
 │   ├── 04_experiment_report.md   # Verified experimental results, ablations & error analysis
-│   └── persian_guide/            # Persian educational handbook (00..07, assets, Word & PDF guides)
+│   └── persian_guide/            # Persian educational handbook (ASR_AI_Persian_Handbook.docx)
 ├── Interactive Simulation/       # Zero-dependency 60 FPS HTML5 Canvas web simulator (FA / EN)
 ├── models_saved/                 # Saved GMM-HMM checkpoints (.mat files gitignored)
 ├── outputs/
@@ -95,9 +95,8 @@ See [`requirements.txt`](requirements.txt) for details and optional Python inspe
   - [Data Dictionary](docs/02_data_dictionary.md)
   - [Decision Log](docs/03_decision_log.md)
   - [Experiment Report](docs/04_experiment_report.md)
-- **Persian Educational Handbook & Presentation Guides:**
-  - [Persian Guide Overview & Index](docs/persian_guide/00_README_FA.md)
-  - [Class Presentation Guide (Persian Markdown)](docs/persian_guide/07_presentation_guide_FA.md)
+- **Persian Educational Handbook:**
+  - [Persian Educational Handbook (DOCX)](docs/persian_guide/ASR_AI_Persian_Handbook.docx)
 
 ---
 
